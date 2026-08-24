@@ -211,6 +211,9 @@ These APIs should **not be used directly in a web app because nothing is cached 
 
 **3.2.1**
 
+- SECURITY: fix two signature verification bypasses. The verification algorithm was read from the token, so an attacker could choose how their own token was verified.
+  - `alg: none` is no longer accepted by `verify` / `verifyHTTPHeaderFn` (affects 3.2.0). Tokens can still be generated with `alg: none`.
+  - `HS*` is no longer accepted when the key is asymmetric (PEM or `KeyObject`), because it would be used as the HMAC shared secret (affects 3.0.0 to 3.2.0). HMAC with a real secret keeps working.
 - Add support for Node 26 (still compatible with Node 20, 22 and 24)
   - Bump `jwa` to 2.0.1: it no longer loads `buffer-equal-constant-time`, which read the`buffer.SlowBuffer` API removed in Node 26
   - Bump `mocha` to 11.8.0 (dev only): the `yargs` version used by mocha 10 could not be loaded by Node 26

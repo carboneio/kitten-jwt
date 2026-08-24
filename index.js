@@ -209,6 +209,17 @@ function parseToken (jwt, callback, now = Date.now()) {
 }
 
 /**
+ * Is the key a shared secret, as opposed to a PEM / KeyObject asymmetric key ?
+ *
+ * @param  {Mixed}   key
+ * @return {Boolean}
+ */
+function isSharedSecret (key) {
+  const _key = Buffer.isBuffer(key) === true ? key.toString('utf8') : key;
+  return typeof _key === 'string' && _key.indexOf('-----BEGIN') === -1;
+}
+
+/**
  * Verify the token
  * 
  * @param  {Object}   header      parsed token by parseToken
@@ -219,8 +230,16 @@ function parseToken (jwt, callback, now = Date.now()) {
  * @param  {Function} callback(err, parsedPayload)
  */
 function verifyToken (header, payload, tokenString, signature, publicKey, callback) {
+  const _algorithm = header?.alg || DEFAULT_ALGORITHM_NAME;
+
+  // the algorithm comes from the token: "none" has no signature to check, and an HMAC one would use
+  // the public key as its shared secret. Neither proves who signed the token.
+  if (_algorithm === 'none' || (_algorithm.indexOf('HS') === 0 && isSharedSecret(publicKey) === false)) {
+    return callback(new Error('Invalid JSON Web Token signature'));
+  }
+
   try {
-    const _isValidSignature = jwa(header?.alg || DEFAULT_ALGORITHM_NAME).verify(tokenString, signature, publicKey);
+    const _isValidSignature = jwa(_algorithm).verify(tokenString, signature, publicKey);
     // let _verifier = crypto.createVerify('RSA-SHA'+ALGORITHM_HASH).update(tokenString);
     // let _isValidSignature = _verifier.verify(publicKey, signature, 'base64');
 

@@ -1,4 +1,5 @@
 const should = require('should');
+const jwa = require('jwa');
 const jwtVendor = require('jsonwebtoken');
 const jwt = require('../index.js');
 const tk = require('timekeeper');
@@ -521,8 +522,99 @@ describe('jsonWebToken', () => {
         done();
       });
     });
+    it('should return an invalid signature error when algorithm is "none" AND the signature is removed', done => {
+      const _noneHeader = {
+        alg : 'none',
+        typ : 'JWT'
+      };
+      const _forgedPayload = {
+        iss : 'attacker',
+        aud : 'service1',
+        exp : Math.floor(Date.now() / 1000) + 30
+      };
+      // an attacker rewrites the header and drops the signature
+      const _tokenBad = base64urlEncode(JSON.stringify(_noneHeader))
+        + '.' + base64urlEncode(JSON.stringify(_forgedPayload))
+        + '.';
+
+      jwt.verify(_tokenBad, getECDHPublic(), (err, payload) => {
+        should(err + '').equal('Error: Invalid JSON Web Token signature');
+        should(payload).be.undefined();
+        done();
+      });
+    });
+    it('should return an invalid signature error when a HMAC token is signed with the public key (algorithm confusion)', done => {
+      const _publicKey = getECDHPublic();
+      const _header = {
+        alg : 'HS512',
+        typ : 'JWT'
+      };
+      const _forgedPayload = {
+        iss : 'attacker',
+        aud : 'service1',
+        exp : Math.floor(Date.now() / 1000) + 30
+      };
+      const _tokenString = base64urlEncode(JSON.stringify(_header))
+        + '.' + base64urlEncode(JSON.stringify(_forgedPayload));
+      // a public key is not a secret: anybody could use it as a HMAC shared secret
+      const _tokenBad = _tokenString + '.' + jwa('HS512').sign(_tokenString, _publicKey);
+
+      jwt.verify(_tokenBad, _publicKey, (err, payload) => {
+        should(err + '').equal('Error: Invalid JSON Web Token signature');
+        should(payload).be.undefined();
+        done();
+      });
+    });
+    it('should still verify a token signed with a HMAC algorithm and a real shared secret', done => {
+      const options = {
+        header : {
+          alg : 'HS256'
+        },
+        payload : {
+          clientId  : '123',
+          serverId  : 'service1',
+          expiresIn : 30,
+        },
+        privKey : 'a-real-shared-secret'
+      };
+      const _token = jwt.generate(options);
+
+      jwt.verify(_token, 'a-real-shared-secret', (err, payload) => {
+        should(err).be.null();
+        should(payload.iss).equal(options.payload.clientId);
+        should(payload.aud).equal(options.payload.serverId);
+        done();
+      });
+    });
   });
   describe('verifyHTTPHeaderFn()', () => {
+    it('should return an error if algorithm is "none" and the signature is removed', done => {
+      const _noneHeader = {
+        alg : 'none',
+        typ : 'JWT'
+      };
+      const _forgedPayload = {
+        iss : 'attacker',
+        aud : 'service1',
+        exp : Math.floor(Date.now() / 1000) + 30
+      };
+      const _tokenBad = base64urlEncode(JSON.stringify(_noneHeader))
+        + '.' + base64urlEncode(JSON.stringify(_forgedPayload))
+        + '.';
+      const _middlewareFn = jwt.verifyHTTPHeaderFn('service1', (req, res, payload, callback) => {
+        callback(null, getECDHPublic());
+      });
+      const _req = {
+        headers : {
+          Authorization : 'Bearer ' + _tokenBad
+        }
+      };
+      _middlewareFn(_req, {}, (err) => {
+        should(err + '').equal('Error: Invalid JSON Web Token signature');
+        should(_req.jwtPayload).be.undefined();
+        done();
+      });
+    });
     it('should generate a function which verify Token', done => {
       const options = {
         payload : {
@@ -1058,21 +1150,30 @@ describe('jsonWebToken', () => {
           Authorization : 'Bearer ' + _token
         }
       };
+      function warmUp (remaining, callback) {
+        if (remaining === 0) {
+          return callback();
+        }
+        _middlewareFn(_req, {}, () => warmUp(remaining - 1, callback));
+      }
       function next (err) {
         should(err + '').be.equal('Error: JSON Web Token expired');
-        _start = process.hrtime();
-        // should return the same error both (cache is used if asked two times)
-        _middlewareFn(_req, {}, () => {
+        // warm up the cached path first, otherwise we measure V8 compiling it, not the cache
+        warmUp(20, () => {
+          _start = process.hrtime();
+          // should return the same error both (cache is used if asked two times)
           _middlewareFn(_req, {}, () => {
-            _middlewareFn(_req, {}, (err) => {
-              nextAndEnd(err);
+            _middlewareFn(_req, {}, () => {
+              _middlewareFn(_req, {}, (err) => {
+                nextAndEnd(err);
+              });
             });
           });
         });
       }
       function nextAndEnd (err) {
-        should(err + '').be.equal('Error: JSON Web Token expired');
         const _elapsed = getDurationInUS(_start);
+        should(err + '').be.equal('Error: JSON Web Token expired');
         should(_elapsed).be.below(500);
         done();
       }
