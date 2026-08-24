@@ -209,6 +209,12 @@ These APIs should **not be used directly in a web app because nothing is cached 
 
 ## CHANGELOG*
 
+**3.2.1**
+
+- Add support for Node 26 (still compatible with Node 20, 22 and 24)
+  - Bump `jwa` to 2.0.1: it no longer loads `buffer-equal-constant-time`, which read the`buffer.SlowBuffer` API removed in Node 26
+  - Bump `mocha` to 11.8.0 (dev only): the `yargs` version used by mocha 10 could not be loaded by Node 26
+
 **3.2.0**
 
 - Add support for the 'none' algorithm (JWT without signature)
