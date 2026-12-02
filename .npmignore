@@ -39,6 +39,6 @@ npm-debug.log
 
 
 ######## project-specific
-.eslintrc.json
+eslint.config.js
 test/
 .github/

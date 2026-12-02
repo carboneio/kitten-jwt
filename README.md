@@ -26,8 +26,8 @@ Main purpose : to be plug'n'play for developers who do not have much of time.
 ## Features
 
 - Follows JWT RFC
-- Ultra-fast JWT generator with automatic renewal every 12-hours for client side: 1 Million per second
-- Ultra-fast JWT verification using LRU-cache for server side: 0.5 Million per second
+- Ultra-fast JWT generator with automatic renewal every 12-hours for client side: 1.5 Million per second
+- Ultra-fast JWT verification using LRU-cache for server side: 1.3 Million per second
 - Fastify, Restify or Express authentication middleware
 - Highly secured by default with asymmetric ECDSA keys (ES512)
 - ECDSA Public / Private key generator
@@ -35,7 +35,7 @@ Main purpose : to be plug'n'play for developers who do not have much of time.
 ## Installation
 
 ```js
-  npm install kitten-jwt --save
+  npm install @carboneio/kitten-jwt --save
 ```
 
 ## Getting started
@@ -45,7 +45,7 @@ Main purpose : to be plug'n'play for developers who do not have much of time.
 Using `request` module for example:
 
 ```js
-  const jwt = require('kitten-jwt');
+  const jwt = require('@carboneio/kitten-jwt');
 
   // Generate an ephemeral jwt token (short expiration date), auto-renewed every 12-hour by default
   // This function is very fast (uses cache), it can be called for every HTTP request
@@ -68,7 +68,7 @@ With `ExpressJS`:
 #### 2) On server-side
 
 ```js
-  const jwt = require('kitten-jwt');
+  const jwt = require('@carboneio/kitten-jwt');
 
   // custom method to get the client public key, kitten-jwt caches the result automatically
   function getPublicKeyFn(req, res, payload, callback) {
@@ -208,6 +208,16 @@ These APIs should **not be used directly in a web app because nothing is cached 
 
 
 ## CHANGELOG*
+
+**3.3.0**
+
+- The package is now published under the Carbone organization as `@carboneio/kitten-jwt` (previously `kitten-jwt`)
+  - The API and the runtime dependencies are unchanged compared to 3.2.1
+  - To migrate, replace `kitten-jwt` by `@carboneio/kitten-jwt` in your `package.json` and in your `require('...')`
+  - The repository has moved to https://github.com/carboneio/kitten-jwt
+- Dev only:
+  - Bump `eslint` to 10.16.0 and migrate `.eslintrc.json` to `eslint.config.js` (flat config). Add `@eslint/js` and `globals`
+  - Bump `eslint-plugin-json` to 5.0.0, `mocha` to 12.0.3, `jsonwebtoken` to 9.0.3 and `timekeeper` to 2.3.1
 
 **3.2.1**
 
